@@ -1,0 +1,7 @@
+interface:
+  display_name: "绿泡泡本地聊天助手"
+  short_description: "只读查看本机绿泡泡聊天记录并导出会话"
+  default_prompt: "Use $wechat-chat-assistant to read my local green-bubble chat history with a named contact."
+
+policy:
+  allow_implicit_invocation: false

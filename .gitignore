@@ -1,0 +1,26 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# Local secrets and extracted keys
+wechat_keys.txt
+**/wechat_keys.txt
+config.json
+**/config.json
+.env
+.env.*
+
+# Local chat data, exports, and database files
+wechat_chat_exports/
+exports/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+
+# Temporary extractor files
+wx_key_hook.py
+captured_keys.txt
+wechat-key-extractor.*
+
