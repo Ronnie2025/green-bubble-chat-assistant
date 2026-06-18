@@ -9,6 +9,8 @@ KEYS_FILE="${1:-$HOME/Documents/wechat_keys.txt}"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/wechat-key-extractor.XXXXXX")"
 HOOK_SCRIPT="$TMP_DIR/wx_key_hook.py"
 CAPTURE_FILE="$TMP_DIR/captured_keys.txt"
+HOST_OS="${GBCA_UNAME_S:-$(uname -s 2>/dev/null || echo unknown)}"
+HOST_ARCH="${GBCA_UNAME_M:-$(uname -m 2>/dev/null || echo unknown)}"
 
 cleanup() {
   rm -rf "$TMP_DIR"
@@ -19,8 +21,19 @@ mkdir -p "$(dirname "$KEYS_FILE")"
 touch "$CAPTURE_FILE"
 chmod 600 "$CAPTURE_FILE"
 
-if [[ "$(uname -m)" != "arm64" ]]; then
-  echo "[-] This extractor is intended for Apple Silicon Macs."
+if [[ "$HOST_OS" != "Darwin" ]]; then
+  echo "[-] Unsupported platform: $HOST_OS/$HOST_ARCH"
+  echo "    This extractor is only for macOS Apple Silicon WeChat 4.x."
+  echo "    Do not use it for Windows WeChat."
+  echo "    Windows WeChat 4.x may use Weixin.exe and Weixin.dll instead of the older WeChatWin.dll module."
+  echo "    A Windows extractor must diagnose that process/module layout separately."
+  exit 1
+fi
+
+if [[ "$HOST_ARCH" != "arm64" ]]; then
+  echo "[-] Unsupported architecture: $HOST_OS/$HOST_ARCH"
+  echo "    This extractor is intended for Apple Silicon Macs only."
+  echo "    It will not attach to Intel macOS, Windows, Linux, WSL, or Docker environments."
   exit 1
 fi
 
@@ -39,6 +52,7 @@ if command -v csrutil >/dev/null 2>&1; then
   if ! echo "$SIP_STATUS" | grep -qi "disabled"; then
     echo "[-] SIP does not appear to be disabled."
     echo "    Disable SIP in Recovery OS first, restart into macOS, then run this script again."
+    echo "    Keep SIP disabled only for key extraction, then re-enable it after import and read verification."
     exit 1
   fi
 fi
@@ -121,8 +135,12 @@ echo ""
 echo "Output file:"
 echo "  $KEYS_FILE"
 echo ""
+echo "Supported host detected:"
+echo "  $HOST_OS/$HOST_ARCH"
+echo ""
 echo "Before continuing, log out of WeChat if it is already logged in."
 echo "Keys are derived during login, so an already logged-in session usually cannot be captured."
+echo "The script will close and reopen WeChat, attach LLDB, and then you must log in again."
 echo ""
 read -r -p "Press Enter to close WeChat, reopen it, and attach LLDB..."
 

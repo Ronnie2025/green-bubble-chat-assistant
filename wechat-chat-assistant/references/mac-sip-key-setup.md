@@ -2,6 +2,10 @@
 
 Use this only when secure config is missing and no local `wechat_keys.txt` is available.
 
+This document is only for macOS Apple Silicon. It does not apply to Windows WeChat.
+
+If a user mentions `Weixin.exe`, `Weixin.dll`, or `WeChatWin.dll`, stop this workflow and explain that Windows WeChat 4.x may use `Weixin.dll` instead of the older `WeChatWin.dll`. A Windows key extractor needs a separate process/module diagnosis and is not bundled here.
+
 ## Gate
 
 Confirm these points before asking the user to reboot:

@@ -22,6 +22,8 @@ $HOME/.codex/skills/wechat-chat-assistant
 已关闭 SIP
 ```
 
+如果我是 Windows，或者截图/报错里出现 `Weixin.exe`、`Weixin.dll`、`WeChatWin.dll`，不要运行随包的 macOS key 提取脚本。请先说明：本包当前正式支持 macOS Apple Silicon；Windows WeChat 4.x 可能使用 `Weixin.dll` 而不是旧的 `WeChatWin.dll`，需要单独诊断 Windows 进程模块布局。
+
 如果我发来 `csrutil disable` 成功的截图，或者截图里写着 `System Integrity Protection is off`，请判断为取 key 前置步骤已成功。此时让我重启回正常系统继续取 key，不要让我执行 `csrutil enable`。
 
 然后你继续运行随包脚本获取 Green Bubble decrypt key：
@@ -59,5 +61,6 @@ csrutil status
 - 不要让我把 key 粘贴到对话里。
 - 不要把 key 打印出来。
 - 获取 key 时优先使用随包的 `scripts/wechat_key_extractor.sh`。
+- 只在 macOS Apple Silicon 上运行随包 key 提取脚本；Windows 先说明不支持边界。
 - 不要写入绿泡泡数据库，只读读取。
 - 如果匹配到多个联系人，先列会话让我确认准确对象。

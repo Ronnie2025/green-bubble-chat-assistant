@@ -17,7 +17,9 @@ $HOME/.codex/skills/wechat-chat-assistant/
 ├── SKILL.md
 ├── agents/openai.yaml
 ├── references/
-└── scripts/wechat_chat_assistant.py
+└── scripts/
+    ├── wechat_chat_assistant.py
+    └── wechat_key_extractor.sh
 ```
 
 核心脚本：
@@ -37,6 +39,12 @@ $HOME/.codex/secrets/wechat-chat-assistant/config.json
 ```text
 $HOME/Documents/wechat_chat_exports
 ```
+
+## 支持范围
+
+当前正式支持 macOS Apple Silicon + 4.x 桌面客户端。
+
+Windows 4.x 路线暂不支持。群友反馈里的 `Weixin.exe` / `Weixin.dll` 和旧脚本常找的 `WeChatWin.dll` 是 Windows 模块布局问题，不要用随包的 macOS `wechat_key_extractor.sh` 去处理。Windows 需要先单独诊断 `Weixin.exe` 的内存模块，再验证 `Weixin.dll` 和 SQLCipher 4 参数。
 
 ## 日常用法
 

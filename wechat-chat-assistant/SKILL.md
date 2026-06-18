@@ -13,6 +13,18 @@ python3 "$HOME/.codex/skills/wechat-chat-assistant/scripts/wechat_chat_assistant
 
 Do not query the encrypted DBs by hand unless the script fails and the failure requires investigation.
 
+## Platform Boundary
+
+This skill's supported implementation is macOS Apple Silicon WeChat 4.x.
+
+If the user is on Windows, mentions `Weixin.exe`, `Weixin.dll`, or `WeChatWin.dll`, or shares an error about a missing Windows module, do not run the macOS extractor. Explain this boundary first:
+
+- Windows WeChat 4.x may use `Weixin.dll` instead of the old `WeChatWin.dll`.
+- A Windows extractor must first diagnose the `Weixin.exe` module layout and then verify SQLCipher 4 behavior against that process.
+- This bundled `scripts/wechat_key_extractor.sh` is macOS-only and must not be used for Windows.
+
+If the user asks for Windows support, treat it as a separate implementation task, not as a normal first-run setup for this skill.
+
 ## Workflow
 
 1. Run `doctor` when first using the skill in a thread, after key changes, or when a read fails:
@@ -41,7 +53,7 @@ If the key file is missing, read `references/mac-sip-key-setup.md` and guide the
 bash "$HOME/.codex/skills/wechat-chat-assistant/scripts/wechat_key_extractor.sh"
 ```
 
-It writes `$HOME/Documents/wechat_keys.txt` locally, then `init` imports that file.
+It writes `$HOME/Documents/wechat_keys.txt` locally, then `init` imports that file. The extractor performs its own platform checks and exits before attaching LLDB if it is not running on macOS Apple Silicon.
 
 Important SIP state rule:
 
@@ -87,3 +99,4 @@ python3 "$HOME/.codex/skills/wechat-chat-assistant/scripts/wechat_chat_assistant
 - Non-text messages currently appear as `[non-text message: local_type=...]`; text, links, and visible message content are read directly.
 - If a session is not found, run `sessions --limit 100` and search display names, remarks, groups, and usernames.
 - If first-run key extraction requires disabling SIP, keep SIP disabled during key extraction. Ensure the user re-enables SIP only after key import and chat-reading verification succeed.
+- If the host or screenshot indicates Windows, stop before extraction and explain the `Weixin.dll` versus `WeChatWin.dll` known difference.

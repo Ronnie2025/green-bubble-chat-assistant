@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
 import re
 import shutil
 import subprocess
@@ -30,6 +31,36 @@ PRAGMA kdf_iter=256000;
 PRAGMA cipher_hmac_algorithm=HMAC_SHA512;
 PRAGMA cipher_kdf_algorithm=PBKDF2_HMAC_SHA512;
 """
+
+
+def host_platform() -> tuple[str, str]:
+    return platform.system() or sys.platform, platform.machine() or "unknown"
+
+
+def platform_support_message() -> tuple[str, str]:
+    system, machine = host_platform()
+    if system != "Darwin":
+        return (
+            f"{system}/{machine}",
+            "unsupported: this skill reads macOS WeChat 4.x local container databases only. "
+            "Windows WeChat 4.x may use Weixin.exe/Weixin.dll; do not run the macOS extractor for that route.",
+        )
+    if machine != "arm64":
+        return (
+            f"{system}/{machine}",
+            "unsupported for bundled key extraction: Apple Silicon arm64 is required. "
+            "Existing keys may still be imported only if the macOS database layout is compatible.",
+        )
+    return f"{system}/{machine}", "supported: macOS Apple Silicon"
+
+
+def key_setup_hint(script_path: Path) -> str:
+    return (
+        "Next step on supported macOS Apple Silicon:\n"
+        f"  bash \"{script_path.with_name('wechat_key_extractor.sh')}\"\n"
+        "Then import the generated key file with:\n"
+        f"  python3 \"{script_path}\" init"
+    )
 
 
 @dataclass(frozen=True)
@@ -113,7 +144,15 @@ def choose_account_dir(explicit: Path | None, show_paths: bool = False) -> Path:
     if len(candidates) == 1:
         return candidates[0]
     if not candidates:
-        raise SystemExit("No WeChat db_storage directory found. Pass --account-dir explicitly.")
+        platform_text, support_text = platform_support_message()
+        raise SystemExit(
+            "No WeChat db_storage directory found.\n"
+            f"Host: {platform_text}\n"
+            f"Support: {support_text}\n"
+            f"Expected macOS container root: {display_path(DEFAULT_XWECHAT_ROOT, show_paths)}\n"
+            "If this is a compatible macOS account, log in to the desktop client once and rerun doctor.\n"
+            "If the account directory is elsewhere, pass --account-dir explicitly."
+        )
     print("Multiple WeChat accounts found. Pass --account-dir with one of these:", file=sys.stderr)
     for candidate in candidates:
         print(f"  {display_path(candidate, show_paths)}", file=sys.stderr)
@@ -138,7 +177,8 @@ def load_or_init_config(args: argparse.Namespace) -> dict:
     raise SystemExit(
         "WeChat keys are not initialized. Run:\n"
         f"  {Path(__file__).name} init --keys-file /path/to/wechat_keys.txt\n"
-        "The key file is imported into a chmod 600 local config and keys are never printed."
+        "The key file is imported into a chmod 600 local config and keys are never printed.\n\n"
+        + key_setup_hint(Path(__file__).resolve())
     )
 
 
@@ -402,10 +442,17 @@ def command_init(args: argparse.Namespace) -> None:
         print(f"Config already exists: {config_path}")
         print("Use --force to replace it.")
         return
-    if not args.keys_file.expanduser().exists():
-        raise SystemExit(f"Key file not found: {args.keys_file.expanduser()}")
+    keys_file = args.keys_file.expanduser()
+    if not keys_file.exists():
+        platform_text, support_text = platform_support_message()
+        raise SystemExit(
+            f"Key file not found: {display_path(keys_file, args.show_paths)}\n"
+            f"Host: {platform_text}\n"
+            f"Support: {support_text}\n\n"
+            + key_setup_hint(Path(__file__).resolve())
+        )
     account_dir = choose_account_dir(args.account_dir, args.show_paths)
-    keys = parse_keys(args.keys_file.expanduser())
+    keys = parse_keys(keys_file)
     secure_write_config(config_path, account_dir, keys)
     print(f"Saved secure WeChat config: {display_path(config_path, args.show_paths)}")
     print(f"Account dir: {display_path(account_dir, args.show_paths)}")
@@ -414,6 +461,9 @@ def command_init(args: argparse.Namespace) -> None:
 
 def command_doctor(args: argparse.Namespace) -> None:
     sqlcipher = shutil.which("sqlcipher")
+    platform_text, support_text = platform_support_message()
+    print(f"platform: {platform_text}")
+    print(f"support_status: {support_text}")
     print(f"sqlcipher: {sqlcipher or 'missing'}")
     print(f"config: {display_path(args.config.expanduser(), args.show_paths)}")
     if args.config.expanduser().exists():
@@ -423,10 +473,24 @@ def command_doctor(args: argparse.Namespace) -> None:
         print(f"account_dir: {display_path(account_dir, args.show_paths)}")
         print(f"config_mode: {oct(args.config.expanduser().stat().st_mode & 0o777)}")
         print("keys_present: " + ", ".join(name for name in REQUIRED_DBS if name in keys))
+        missing_keys = [name for name in REQUIRED_DBS if name not in keys]
+        if missing_keys:
+            print("keys_missing: " + ", ".join(missing_keys))
+            print("next_step: regenerate keys, then run init --force")
+        if not account_dir.exists():
+            print("account_status: missing")
+            print("next_step: log in to the macOS desktop client or rerun init with --account-dir")
     else:
         print("config_status: missing")
         if args.keys_file.expanduser().exists():
             print(f"import_candidate: {display_path(args.keys_file.expanduser(), args.show_paths)}")
+            print("next_step: run init to import the local key file")
+        else:
+            print(f"key_file_status: missing ({display_path(args.keys_file.expanduser(), args.show_paths)})")
+            if platform.system() == "Darwin" and platform.machine() == "arm64":
+                print("next_step: run scripts/wechat_key_extractor.sh after SIP is disabled")
+            else:
+                print("next_step: use a supported macOS Apple Silicon host; Windows WeChat 4.x needs a separate Weixin.dll route")
         candidates = detect_account_dirs()
         print(f"detected_accounts: {len(candidates)}")
         for candidate in candidates:
